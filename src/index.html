@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deepfake Video Detection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            padding: 40px;
+        }
+
+        .upload-section {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .upload-area {
+            border: 3px dashed #ddd;
+            border-radius: 15px;
+            padding: 60px 20px;
+            background: #f8f9fa;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-area:hover {
+            border-color: #667eea;
+            background: #f0f4ff;
+            transform: translateY(-2px);
+        }
+
+        .upload-area.dragover {
+            border-color: #ff6b6b;
+            background: #fff5f5;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 15px;
+        }
+
+        .upload-subtext {
+            color: #999;
+            font-size: 0.9rem;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .settings-panel {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+
+        .settings-title {
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .setting-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .setting-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .setting-item label {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #555;
+        }
+
+        .setting-item select,
+        .setting-item input {
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .setting-item select:focus,
+        .setting-item input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .analyze-btn {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 25px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: block;
+            margin: 0 auto;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        .analyze-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .analyze-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results-section {
+            display: none;
+            margin-top: 40px;
+        }
+
+        .result-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 25px;
+        }
+
+        .result-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .prediction-badge {
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .prediction-fake {
+            background: #ff6b6b;
+            color: white;
+        }
+
+        .prediction-real {
+            background: #51cf66;
+            color: white;
+        }
+
+        .result-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #f0f0f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #51cf66, #ff6b6b);
+            transition: width 0.5s ease;
+            border-radius: 10px;
+        }
+
+        .chart-container {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+        }
+
+        .video-preview {
+            max-width: 300px;
+            max-height: 200px;
+            border-radius: 10px;
+            margin: 20px auto;
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 15px;
+            }
+
+            .header {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .main-content {
+                padding: 20px;
+            }
+
+            .setting-group {
+                grid-template-columns: 1fr;
+            }
+
+            .result-stats {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎭 Deepfake Video Detection</h1>
+            <p>Advanced AI-powered video authenticity verification</p>
+        </div>
+
+        <div class="main-content">
+            <!-- Upload Section -->
+            <div class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📹</div>
+                    <div class="upload-text">Drop your video here or click to browse</div>
+                    <div class="upload-subtext">Supports MP4, AVI, MOV, MKV files up to 100MB</div>
+                </div>
+                <input type="file" id="fileInput" accept="video/*">
+                <video id="videoPreview" class="video-preview" controls style="display: none;"></video>
+            </div>
+
+            <!-- Settings Panel -->
+            <div class="settings-panel">
+                <div class="settings-title">Analysis Settings</div>
+                <div class="setting-group">
+                    <div class="setting-item">
+                        <label for="maxFrames">Max Frames to Analyze</label>
+                        <input type="number" id="maxFrames" value="30" min="5" max="100">
+                    </div>
+                    <div class="setting-item">
+                        <label for="samplingMethod">Frame Sampling Method</label>
+                        <select id="samplingMethod">
+                            <option value="uniform">Uniform Sampling</option>
+                            <option value="random">Random Sampling</option>
+                        </select>
+                    </div>
+                    <div class="setting-item">
+                        <label for="aggregationMethod">Aggregation Method</label>
+                        <select id="aggregationMethod">
+                            <option value="average">Average Probability</option>
+                            <option value="majority">Majority Vote</option>
+                            <option value="max">Maximum Probability</option>
+                            <option value="threshold_count">Threshold Count</option>
+                        </select>
+                    </div>
+                    <div class="setting-item">
+                        <label for="threshold">Classification Threshold</label>
+                        <input type="range" id="threshold" min="0.1" max="0.9" step="0.1" value="0.5">
+                        <span id="thresholdValue">0.5</span>
+                    </div>
+                </div>
+                <button class="analyze-btn" id="analyzeBtn" disabled>
+                    🔍 Analyze Video
+                </button>
+            </div>
+
+            <!-- Loading Section -->
+            <div class="loading" id="loadingSection">
+                <div class="spinner"></div>
+                <h3>Analyzing video...</h3>
+                <p>This may take a few moments depending on video length</p>
+            </div>
+
+            <!-- Results Section -->
+            <div class="results-section" id="resultsSection">
+                <div class="result-card">
+                    <div class="result-header">
+                        <div class="result-title" id="videoName">Video Analysis Results</div>
+                        <div class="prediction-badge" id="predictionBadge">ANALYZING</div>
+                    </div>
+
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="confidenceBar"></div>
+                    </div>
+                    <div style="text-align: center; margin-bottom: 20px;">
+                        <span>Confidence: <strong id="confidenceText">0%</strong></span>
+                    </div>
+
+                    <div class="result-stats">
+                        <div class="stat-item">
+                            <div class="stat-value" id="avgProbability">0.00</div>
+                            <div class="stat-label">Avg Fake Probability</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="framesAnalyzed">0</div>
+                            <div class="stat-label">Frames Analyzed</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="fakeFrames">0</div>
+                            <div class="stat-label">Fake Frames</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="fakePercentage">0%</div>
+                            <div class="stat-label">Fake Frame %</div>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <h4>Frame-by-Frame Analysis</h4>
+                        <canvas id="analysisChart" width="400" height="200"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let selectedFile = null;
+        let analysisResults = null;
+
+        // DOM elements
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const videoPreview = document.getElementById('videoPreview');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loadingSection = document.getElementById('loadingSection');
+        const resultsSection = document.getElementById('resultsSection');
+        const thresholdSlider = document.getElementById('threshold');
+        const thresholdValue = document.getElementById('thresholdValue');
+
+        // Initialize
+        init();
+
+        function init() {
+            setupEventListeners();
+            updateThresholdDisplay();
+        }
+
+        function setupEventListeners() {
+            // File upload
+            uploadArea.addEventListener('click', () => fileInput.click());
+            uploadArea.addEventListener('dragover', handleDragOver);
+            uploadArea.addEventListener('dragleave', handleDragLeave);
+            uploadArea.addEventListener('drop', handleDrop);
+            fileInput.addEventListener('change', handleFileSelect);
+
+            // Analysis
+            analyzeBtn.addEventListener('click', analyzeVideo);
+
+            // Threshold slider
+            thresholdSlider.addEventListener('input', updateThresholdDisplay);
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect({ target: { files } });
+            }
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file && file.type.startsWith('video/')) {
+                selectedFile = file;
+                displayVideoPreview(file);
+                analyzeBtn.disabled = false;
+                
+                // Update upload area
+                uploadArea.innerHTML = `
+                    <div class="upload-icon">✅</div>
+                    <div class="upload-text">Video loaded: ${file.name}</div>
+                    <div class="upload-subtext">Size: ${(file.size / 1024 / 1024).toFixed(2)} MB</div>
+                `;
+            } else {
+                alert('Please select a valid video file.');
+            }
+        }
+
+        function displayVideoPreview(file) {
+            const url = URL.createObjectURL(file);
+            videoPreview.src = url;
+            videoPreview.style.display = 'block';
+        }
+
+        function updateThresholdDisplay() {
+            thresholdValue.textContent = thresholdSlider.value;
+        }
+
+        async function analyzeVideo() {
+            if (!selectedFile) return;
+
+            // Show loading
+            loadingSection.style.display = 'block';
+            resultsSection.style.display = 'none';
+            analyzeBtn.disabled = true;
+
+            // Call your Flask backend API
+            try {
+                const results = await analyzeVideoAPI();
+                displayResults(results);
+            } catch (error) {
+                console.error('Analysis error:', error);
+                alert('Error analyzing video: ' + error.message);
+            } finally {
+                loadingSection.style.display = 'none';
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        async function analyzeVideoAPI() {
+            if (!selectedFile) {
+                throw new Error('No file selected');
+            }
+
+            // Prepare form data
+            const formData = new FormData();
+            formData.append('video', selectedFile);
+            formData.append('maxFrames', document.getElementById('maxFrames').value);
+            formData.append('samplingMethod', document.getElementById('samplingMethod').value);
+            formData.append('aggregationMethod', document.getElementById('aggregationMethod').value);
+            formData.append('threshold', document.getElementById('threshold').value);
+
+            // Make API call to Flask backend
+            const response = await fetch('/analyze', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+            }
+
+            const results = await response.json();
+            return results;
+        }
+
+        function displayResults(results) {
+            analysisResults = results;
+
+            // Update UI elements
+            document.getElementById('videoName').textContent = selectedFile.name;
+            document.getElementById('predictionBadge').textContent = results.prediction;
+            document.getElementById('predictionBadge').className = 
+                `prediction-badge prediction-${results.prediction.toLowerCase()}`;
+
+            document.getElementById('confidenceText').textContent = 
+                `${(results.confidence * 100).toFixed(1)}%`;
+            document.getElementById('confidenceBar').style.width = 
+                `${results.confidence * 100}%`;
+
+            document.getElementById('avgProbability').textContent = 
+                results.average_fake_probability.toFixed(3);
+            document.getElementById('framesAnalyzed').textContent = 
+                results.total_frames_analyzed;
+            document.getElementById('fakeFrames').textContent = results.fake_frames;
+            document.getElementById('fakePercentage').textContent = 
+                `${results.fake_frame_percentage.toFixed(1)}%`;
+
+            // Draw chart
+            drawAnalysisChart(results.frame_probabilities);
+
+            // Show results
+            resultsSection.style.display = 'block';
+        }
+
+        function drawAnalysisChart(probabilities) {
+            const canvas = document.getElementById('analysisChart');
+            const ctx = canvas.getContext('2d');
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            const width = canvas.width - 80;
+            const height = canvas.height - 60;
+            const startX = 40;
+            const startY = 30;
+            
+            // Draw axes
+            ctx.strokeStyle = '#ddd';
+            ctx.lineWidth = 1;
+            
+            // Y-axis
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(startX, startY + height);
+            ctx.stroke();
+            
+            // X-axis
+            ctx.beginPath();
+            ctx.moveTo(startX, startY + height);
+            ctx.lineTo(startX + width, startY + height);
+            ctx.stroke();
+            
+            // Draw threshold line
+            const thresholdY = startY + height - (0.5 * height);
+            ctx.strokeStyle = '#ff6b6b';
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(startX, thresholdY);
+            ctx.lineTo(startX + width, thresholdY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Draw probability line
+            ctx.strokeStyle = '#667eea';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            
+            probabilities.forEach((prob, index) => {
+                const x = startX + (index / (probabilities.length - 1)) * width;
+                const y = startY + height - (prob * height);
+                
+                if (index === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            });
+            
+            ctx.stroke();
+            
+            // Draw points
+            probabilities.forEach((prob, index) => {
+                const x = startX + (index / (probabilities.length - 1)) * width;
+                const y = startY + height - (prob * height);
+                
+                ctx.fillStyle = prob > 0.5 ? '#ff6b6b' : '#51cf66';
+                ctx.beginPath();
+                ctx.arc(x, y, 3, 0, 2 * Math.PI);
+                ctx.fill();
+            });
+            
+            // Labels
+            ctx.fillStyle = '#666';
+            ctx.font = '12px Arial';
+            ctx.fillText('Frame', startX + width/2 - 20, startY + height + 20);
+            ctx.save();
+            ctx.translate(15, startY + height/2);
+            ctx.rotate(-Math.PI/2);
+            ctx.fillText('Fake Probability', -40, 0);
+            ctx.restore();
+        }
+
+        // Note: In a real implementation, you would replace simulateAnalysis()
+        // with an actual API call to your Python backend that runs the deepfake detection code
+    </script>
+</body>
+</html>
